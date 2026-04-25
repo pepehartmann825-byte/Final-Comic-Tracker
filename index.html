@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comic Social App Pro</title>
+
+<style>
+body{
+  margin:0;
+  font-family:Arial;
+  background:#0a0a0a;
+  color:white;
+  text-align:center;
+}
+
+h1{color:#00ff99;}
+
+input,button{
+  padding:10px;
+  margin:5px;
+  border-radius:8px;
+  border:none;
+}
+
+button{
+  background:#00ff99;
+  cursor:pointer;
+}
+
+.card{
+  background:#1a1a1a;
+  margin:10px;
+  padding:10px;
+  border-radius:10px;
+  text-align:left;
+}
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(180px,1fr));
+  gap:10px;
+  padding:10px;
+}
+
+.small{font-size:12px;opacity:0.7;}
+
+.topbar{
+  padding:10px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>📚 Comic Social App PRO</h1>
+
+<div class="topbar">
+<button onclick="login()">🛠 Editor Login</button>
+<button onclick="logout()">👤 User Mode</button>
+</div>
+
+<p id="mode">Mode: USER</p>
+
+<!-- ➕ ADD -->
+<div id="editorBox" style="display:none;">
+<h3>➕ Comic posten</h3>
+<input id="title" placeholder="Titel">
+<input id="pages" placeholder="Seiten">
+<button onclick="addComic()">Posten</button>
+</div>
+
+<!-- 🔍 SEARCH -->
+<h3>🔍 Suche</h3>
+<input id="search" placeholder="Comic suchen..." oninput="filterComics()">
+
+<!-- 📊 USER STATS -->
+<h2>📦 Deine Sammlung</h2>
+<p id="stats">0 Comics | 0 Seiten</p>
+
+<div id="feed" class="grid"></div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getFirestore,
+  collection,
+  addDoc,
+  getDocs,
+  deleteDoc,
+  doc
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* 🔥 FIREBASE */
+const firebaseConfig = {
+  apiKey: "YOUR_KEY",
+  authDomain: "YOUR_DOMAIN",
+  projectId: "comic-tracker-11dce",
+  storageBucket: "comic-tracker-11dce.firebasestorage.app",
+  messagingSenderId: "353269603215",
+  appId: "1:353269603215:web:6594986b906d838f0149fa"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+/* 🧠 STATE */
+let isEditor = false;
+let allComics = [];
+
+/* 🔐 MODE */
+function updateMode(){
+  document.getElementById("mode").innerText =
+    isEditor ? "Mode: EDITOR" : "Mode: USER";
+
+  document.getElementById("editorBox").style.display =
+    isEditor ? "block" : "none";
+}
+
+/* 🛠 LOGIN */
+window.login = function(){
+  let pass = prompt("Passwort:");
+  if(pass === "1234"){
+    isEditor = true;
+    updateMode();
+  }
+}
+
+/* 👤 LOGOUT */
+window.logout = function(){
+  isEditor = false;
+  updateMode();
+}
+
+/* ➕ ADD COMIC */
+window.addComic = async function(){
+
+  let title = document.getElementById("title").value;
+  let pages = parseInt(document.getElementById("pages").value);
+
+  if(!title || !pages) return;
+
+  await addDoc(collection(db,"comics"),{
+    title,
+    pages,
+    created: Date.now()
+  });
+
+  document.getElementById("title").value="";
+  document.getElementById("pages").value="";
+
+  loadFeed();
+}
+
+/* 🌍 LOAD */
+async function loadFeed(){
+
+  let snap = await getDocs(collection(db,"comics"));
+
+  allComics = [];
+
+  snap.forEach(d => {
+    allComics.push({ id: d.id, ...d.data() });
+  });
+
+  render(allComics);
+  updateStats(allComics);
+}
+
+/* 🎨 RENDER */
+function render(list){
+
+  let box = document.getElementById("feed");
+  box.innerHTML = "";
+
+  list.forEach(c => {
+
+    box.innerHTML += `
+      <div class="card">
+        <h3>${c.title}</h3>
+        <p class="small">${c.pages} Seiten</p>
+
+        ${isEditor ? `<button onclick="deleteComic('${c.id}')">🗑 Löschen</button>` : ""}
+      </div>
+    `;
+  });
+}
+
+/* 🗑 DELETE */
+window.deleteComic = async function(id){
+
+  await deleteDoc(doc(db,"comics",id));
+  loadFeed();
+}
+
+/* 🔍 SEARCH */
+window.filterComics = function(){
+
+  let value = document.getElementById("search").value.toLowerCase();
+
+  let filtered = allComics.filter(c =>
+    c.title.toLowerCase().includes(value)
+  );
+
+  render(filtered);
+}
+
+/* 📊 STATS */
+function updateStats(list){
+
+  let totalPages = list.reduce((sum,c)=> sum + (c.pages || 0),0);
+
+  document.getElementById("stats").innerText =
+    `${list.length} Comics | ${totalPages} Seiten`;
+}
+
+/* 🚀 START */
+updateMode();
+loadFeed();
+
+</script>
+
+</body>
+</html>
